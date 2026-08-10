@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auto Templater</title>
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --border: #2d3a4d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-hover: #79b8ff;
+      --success: #3fb950;
+      --error: #f85149;
+    }
+    html.light {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #636c76;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+      --success: #1a7f37;
+      --error: #cf222e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "SF Mono", "Consolas", "Monaco", monospace;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      padding: 2rem;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+      min-width: 0;
+      width: 100%;
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.875rem;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+    .row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 0.875rem;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn:hover {
+      border-color: var(--accent);
+      background: rgba(88, 166, 255, 0.08);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-download {
+      background: var(--success);
+      border-color: var(--success);
+      color: var(--bg);
+    }
+    .btn-download:hover {
+      filter: brightness(1.1);
+    }
+    .btn-clear {
+      background: var(--error);
+      border-color: var(--error);
+      color: var(--bg);
+    }
+    .btn-clear:hover {
+      filter: brightness(1.15);
+    }
+    .ai-model-select {
+      font-family: inherit;
+      font-size: 0.875rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      min-width: 200px;
+    }
+    .file-name {
+      color: var(--muted);
+      font-size: 0.8125rem;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #status {
+      min-height: 1.5rem;
+      font-size: 0.8125rem;
+      margin-top: 0.75rem;
+    }
+    #status.success { color: var(--success); }
+    #status.error { color: var(--error); }
+    #status.info { color: var(--accent); }
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .section-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    .replacements {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 0.8125rem;
+      min-width: 0;
+    }
+    .replacements li {
+      padding: 0.35rem 0;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.75rem;
+      align-items: center;
+      min-width: 0;
+    }
+    .replacements li .original {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .replacements input.placeholder-input {
+      font-family: inherit;
+      font-size: 0.8125rem;
+      padding: 0.25rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--accent);
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .replacements li:last-child { border-bottom: none; }
+    .replacements .original { color: var(--muted); }
+    .replacements .placeholder { color: var(--accent); }
+    @media (max-width: 640px) {
+      body { padding: 1rem; }
+      .container { max-width: 100%; }
+      .card { padding: 1rem; }
+      .replacements li {
+        grid-template-columns: 1fr;
+        gap: 0.25rem;
+        align-items: stretch;
+      }
+      .replacements li .original {
+        white-space: normal;
+        word-break: break-word;
+      }
+      .replacements input.placeholder-input {
+        max-width: 100%;
+        width: 100%;
+      }
+    }
+    .hidden { display: none; }
+    #download-link,
+    a.btn-download {
+      text-decoration: none;
+    }
+    #download-link:hover,
+    #download-link:active,
+    #download-link:focus,
+    a.btn-download:hover,
+    a.btn-download:active,
+    a.btn-download:focus {
+      text-decoration: none;
+    }
+    .site-footer {
+      margin-top: 3rem;
+      padding: 1.5rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+    .site-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .site-footer a:hover {
+      text-decoration: underline;
+    }
+    .site-footer .footer-logo {
+      display: block;
+      margin: 0.75rem auto 0;
+      max-height: 52px;
+      width: auto;
+    }
+    .video-wrap {
+      margin-top: 0;
+      margin-bottom: 1.5rem;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      max-width: 560px;
+      aspect-ratio: 16 / 9;
+    }
+    .video-wrap video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* Editor: search */
+    .search-placeholders {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+    .search-placeholders::placeholder { color: var(--muted); }
+    /* Category groups */
+    .category-group {
+      margin-bottom: 1rem;
+    }
+    .category-header {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 0.35rem 0;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .category-header:hover { color: var(--accent); }
+    .category-header .collapse-icon { transition: transform 0.15s; }
+    .category-group.collapsed .collapse-icon { transform: rotate(-90deg); }
+    .category-group.collapsed .category-items { display: none; }
+    .category-items { list-style: none; padding: 0; margin: 0; }
+    /* Row: checkbox + original + placeholder input + occurrences */
+    .replacement-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto auto;
+      gap: 0.5rem 0.75rem;
+      align-items: center;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8125rem;
+      min-width: 0;
+    }
+    .replacement-row:last-child { border-bottom: none; }
+    .replacement-row.disabled { opacity: 0.6; }
+    .replacement-row.disabled .original,
+    .replacement-row.disabled .placeholder-input { text-decoration: line-through; color: var(--muted); }
+    .replacement-row input[type="checkbox"] { cursor: pointer; accent-color: var(--accent); }
+    .replacement-row .original {
+      color: var(--muted);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .replacement-row .placeholder-input {
+      font-family: inherit;
+      font-size: 0.8125rem;
+      padding: 0.25rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--accent);
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .replacement-row .occ-badge {
+      font-size: 0.7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    @media (max-width: 640px) {
+      .replacement-row {
+        grid-template-columns: auto 1fr;
+        gap: 0.25rem;
+      }
+      .replacement-row .occ-badge { grid-column: 2; }
+    }
+    /* Add Placeholder */
+    .btn-add-placeholder {
+      margin-top: 0.5rem;
+      font-size: 0.8125rem;
+    }
+    /* Action buttons */
+    .action-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 1rem; }
+    .btn-secondary { opacity: 0.9; }
+    /* Preview panel */
+    .preview-card {
+      margin-top: 1rem;
+      max-height: 400px;
+      display: flex;
+      flex-direction: column;
+    }
+    .preview-text-wrap {
+      flex: 1;
+      min-height: 200px;
+      max-height: 320px;
+      overflow: auto;
+      padding: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .preview-text-wrap.has-preview {
+      background: #fff;
+      color: #1a1a1a;
+    }
+    .preview-text-wrap.has-preview mark {
+      background: #d4ff70;
+      color: #1a1a1a;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    .preview-text-wrap.has-preview mark.current {
+      background: #b8ff00;
+      color: #1a1a1a;
+      font-weight: 600;
+    }
+    .preview-helper {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+    .preview-nav { margin-top: 0.5rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .preview-nav .match-count { font-size: 0.75rem; color: var(--muted); }
+    /* Theme toggle */
+    .theme-toggle {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 100;
+      font-family: inherit;
+      font-size: 0.8125rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .theme-toggle:hover {
+      border-color: var(--accent);
+      background: rgba(88, 166, 255, 0.08);
+    }
+    html.light .theme-toggle:hover {
+      background: rgba(9, 105, 218, 0.08);
+    }
+    /* Light mode overrides for hardcoded colors */
+    html.light .replacement-row .placeholder-input {
+      background: var(--bg);
+      color: var(--accent);
+      border-color: var(--border);
+    }
+    html.light .search-placeholders {
+      background: var(--bg);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    html.light .ai-model-select {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    html.light .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    html.light .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    html.light .btn-download {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+    html.light .btn-clear {
+      background: var(--error);
+      border-color: var(--error);
+      color: #fff;
+    }
+    html.light .preview-text-wrap {
+      background: var(--bg);
+      color: var(--text);
+    }
+    html.light .preview-text-wrap.has-preview {
+      background: #fff;
+      color: #1a1a1a;
+    }
+    html.light .site-footer { color: var(--muted); }
+    html.light .site-footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+    <span id="theme-icon">&#9728;</span> <span id="theme-label">Light</span>
+  </button>
+  <div class="container">
+    <div class="video-wrap">
+      <video id="hero-video" autoplay loop muted playsinline preload="auto" aria-label="Auto Templater">
+        <source src="{{ url_for('static', filename='contract.mov') }}" type="video/quicktime" />
+      </video>
+    </div>
+
+    <h1>Auto Templater</h1>
+    <p class="subtitle">Upload a DOCX or PDF. We detect variable data (names, dates, amounts, etc.) and replace them with placeholders so you can download a reusable template for any document structure.</p>
+
+    <div class="card">
+      <div class="row">
+        <label class="btn" for="file">Choose file</label>
+        <input type="file" id="file" accept=".docx,.pdf" />
+        <span class="file-name" id="file-name">No file chosen</span>
+      </div>
+      <div class="section-title" style="margin-top: 0.75rem;">AI model for detection</div>
+      <div class="row" style="margin-top: 0.25rem;">
+        <select id="ai-model" class="ai-model-select" aria-label="Choose AI model">
+          <option value="openai">ChatGPT (OpenAI)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top: 0.75rem;">
+        <button type="button" class="btn btn-primary" id="upload-btn" disabled>Upload</button>
+        <button type="button" class="btn" id="process-btn" disabled>Process</button>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="card hidden" id="result-card">
+      <div class="section-title">Detected Fields</div>
+      <p class="subtitle" style="margin-top: 0.25rem; margin-bottom: 0.5rem;">Review and edit placeholders. Use &quot;Keep Original&quot; to leave a value unchanged. Highlights in preview are only for verification and are not included in the downloaded template.</p>
+      <input type="text" class="search-placeholders" id="search-placeholders" placeholder="Search placeholders..." aria-label="Search placeholders" />
+      <div id="replacements-grouped"></div>
+      <button type="button" class="btn btn-add-placeholder" id="add-placeholder-btn">+ Add Placeholder</button>
+      <div class="action-buttons">
+        <button type="button" class="btn btn-primary" id="apply-btn">Apply Changes</button>
+        <a id="download-link" class="btn btn-download hidden" href="#" download>Download Template</a>
+        <button type="button" class="btn btn-secondary btn-clear" id="clear-job-btn">Clear Job</button>
+      </div>
+    </div>
+
+    <div class="card preview-card hidden" id="preview-card">
+      <div class="section-title">Preview Template</div>
+      <p class="preview-helper" id="preview-helper">Click a row above to highlight it in the preview. After you click Apply Changes, this shows the template with placeholders. Highlights are only for verification and are not included in the downloaded file.</p>
+      <div class="preview-text-wrap" id="preview-text-wrap"></div>
+      <div class="preview-nav hidden" id="preview-nav">
+        <span class="match-count" id="match-count"></span>
+        <button type="button" class="btn" id="prev-match" disabled>Previous</button>
+        <button type="button" class="btn" id="next-match" disabled>Next</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div>Powered by InfiNet ©</div>
+    <a href="https://infinet.services" target="_blank" rel="noopener">infinet.services</a>
+    <img class="footer-logo" src="{{ url_for('static', filename='infinet.PNG') }}" alt="InfiNet" />
+  </footer>
+
+  <script>
+    (function () {
+      // Theme toggle: persist in localStorage
+      var saved = localStorage.getItem("templater_theme");
+      if (saved === "light") document.documentElement.classList.add("light");
+      var toggleBtn = document.getElementById("theme-toggle");
+      var toggleIcon = document.getElementById("theme-icon");
+      var toggleLabel = document.getElementById("theme-label");
+      function updateToggleUI() {
+        var isLight = document.documentElement.classList.contains("light");
+        toggleIcon.innerHTML = isLight ? "&#9790;" : "&#9728;";
+        toggleLabel.textContent = isLight ? "Dark" : "Light";
+      }
+      updateToggleUI();
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", function () {
+          document.documentElement.classList.toggle("light");
+          var isLight = document.documentElement.classList.contains("light");
+          localStorage.setItem("templater_theme", isLight ? "light" : "dark");
+          updateToggleUI();
+        });
+      }
+    })();
+
+    (function () {
+      var video = document.getElementById("hero-video");
+      if (video) {
+        video.muted = true;
+        var tryPlay = function () { video.play().catch(function () {}); };
+        video.addEventListener("canplay", tryPlay, { once: true });
+        video.addEventListener("loadeddata", tryPlay, { once: true });
+        if (video.readyState >= 2) tryPlay();
+      }
+    })();
+
+    const fileInput = document.getElementById("file");
+    const fileName = document.getElementById("file-name");
+    const uploadBtn = document.getElementById("upload-btn");
+    const processBtn = document.getElementById("process-btn");
+    const statusEl = document.getElementById("status");
+    const resultCard = document.getElementById("result-card");
+    const downloadLink = document.getElementById("download-link");
+    const replacementsGrouped = document.getElementById("replacements-grouped");
+    const searchInput = document.getElementById("search-placeholders");
+    const addPlaceholderBtn = document.getElementById("add-placeholder-btn");
+    const applyBtn = document.getElementById("apply-btn");
+    const aiModelSelect = document.getElementById("ai-model");
+    const clearJobBtn = document.getElementById("clear-job-btn");
+    const previewCard = document.getElementById("preview-card");
+    const previewTextWrap = document.getElementById("preview-text-wrap");
+    const previewNav = document.getElementById("preview-nav");
+    const matchCountEl = document.getElementById("match-count");
+    const prevMatchBtn = document.getElementById("prev-match");
+    const nextMatchBtn = document.getElementById("next-match");
+
+    const JOB_STORAGE_KEY = "templater_job";
+
+    let uploadedFilename = null;
+    /** Current replacement items: { original, placeholder, entity_type, category, occurrences, enabled, edited } */
+    let replacementItems = [];
+    /** After Process or Apply: preview text and download filename */
+    let previewText = "";
+    let currentDownloadFilename = null;
+    /** false = showing original doc (highlight detected values), true = showing template (highlight placeholders) */
+    let previewIsTemplate = false;
+    /** Highlight state: which original is selected, current match index */
+    let highlightOriginal = null;
+    let currentMatchIndex = 0;
+
+    function setStatus(msg, type = "info") {
+      statusEl.className = type;
+      if (type === "info") {
+        var sp = document.createElement("span");
+        sp.className = "spinner";
+        statusEl.textContent = "";
+        statusEl.appendChild(sp);
+        statusEl.appendChild(document.createTextNode(" " + msg));
+      } else {
+        statusEl.textContent = msg;
+      }
+    }
+
+    function clearStatus() {
+      statusEl.textContent = "";
+      statusEl.className = "";
+    }
+
+    function placeholderToLabel(ph) {
+      if (!ph) return "";
+      return ph.replace(/^\s*\[\s*/, "").replace(/\s*\]\s*$/, "").trim();
+    }
+    function labelToPlaceholder(label) {
+      if (!label || !label.trim()) return "";
+      var s = label.trim().replace(/\s+/g, " ").replace(/[\s.,;:!?]+$/, "");
+      if (!s) return "";
+      return "[" + s.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + "]";
+    }
+
+    function renderGroupedList(filterQuery) {
+      var q = (filterQuery || "").toLowerCase().trim();
+      var byCategory = {};
+      replacementItems.forEach(function (item, index) {
+        if (q && item.original.toLowerCase().indexOf(q) === -1 &&
+            item.placeholder.toLowerCase().indexOf(q) === -1 &&
+            (item.category || "").toLowerCase().indexOf(q) === -1) return;
+        var cat = item.category || "Other Detected Fields";
+        if (!byCategory[cat]) byCategory[cat] = [];
+        byCategory[cat].push({ item: item, index: index });
+      });
+      var html = "";
+      var categories = Object.keys(byCategory).sort();
+      categories.forEach(function (cat) {
+        var id = "cat-" + cat.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9-]/g, "");
+        html += "<div class=\"category-group\" data-category=\"" + escapeHtml(cat) + "\" id=\"" + id + "\">";
+        html += "<div class=\"category-header\" role=\"button\" tabindex=\"0\" aria-expanded=\"true\" data-toggle-collapse>";
+        html += "<span class=\"collapse-icon\">▼</span> " + escapeHtml(cat);
+        html += "</div><ul class=\"category-items\">";
+        byCategory[cat].forEach(function (entry) {
+          var item = entry.item;
+          var idx = entry.index;
+          var enabled = item.enabled !== false;
+          var occ = item.occurrences != null ? item.occurrences : 1;
+          var label = placeholderToLabel(item.placeholder);
+          html += "<li class=\"replacement-row" + (enabled ? "" : " disabled") + "\" data-index=\"" + idx + "\" data-original=\"" + escapeHtml(item.original) + "\">";
+          html += "<input type=\"checkbox\" class=\"row-enabled\" " + (enabled ? "checked" : "") + " aria-label=\"Replace with placeholder\" />";
+          html += "<span class=\"original\" title=\"" + escapeHtml(item.original) + "\">" + escapeHtml(item.original) + "</span>";
+          html += "<input type=\"text\" class=\"placeholder-input\" value=\"" + escapeHtml(label) + "\" placeholder=\"Placeholder label\" data-original=\"" + escapeHtml(item.original) + "\" />";
+          html += "<span class=\"occ-badge\">Occurrences: " + occ + "</span>";
+          html += "</li>";
+        });
+        html += "</ul></div>";
+      });
+      replacementsGrouped.innerHTML = html;
+
+      replacementsGrouped.querySelectorAll("[data-toggle-collapse]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          var grp = el.closest(".category-group");
+          if (grp) grp.classList.toggle("collapsed");
+        });
+      });
+      replacementsGrouped.querySelectorAll(".row-enabled").forEach(function (cb) {
+        cb.addEventListener("change", function () {
+          var row = cb.closest(".replacement-row");
+          var idx = parseInt(row.getAttribute("data-index"), 10);
+          if (!isNaN(idx) && replacementItems[idx] !== undefined) {
+            replacementItems[idx].enabled = cb.checked;
+            row.classList.toggle("disabled", !cb.checked);
+          }
+        });
+      });
+      replacementsGrouped.querySelectorAll(".placeholder-input").forEach(function (input) {
+        input.setAttribute("data-initial-label", input.value);
+        input.addEventListener("blur", function () {
+          var val = input.value;
+          var normalized = labelToPlaceholder(val);
+          if (normalized) input.value = placeholderToLabel(normalized);
+          var row = input.closest(".replacement-row");
+          var idx = parseInt(row.getAttribute("data-index"), 10);
+          if (!isNaN(idx) && replacementItems[idx] !== undefined) {
+            var newPh = normalized || replacementItems[idx].placeholder;
+            var initialLabel = input.getAttribute("data-initial-label") || "";
+            var originalPh = labelToPlaceholder(initialLabel);
+            replacementItems[idx].edited = (newPh !== originalPh);
+            replacementItems[idx].placeholder = newPh;
+          }
+        });
+        input.addEventListener("click", function () {
+          var row = input.closest(".replacement-row");
+          var idx = parseInt(row.getAttribute("data-index"), 10);
+          var item = !isNaN(idx) && replacementItems[idx] ? replacementItems[idx] : null;
+          var searchText = previewIsTemplate ? (item ? item.placeholder : row.getAttribute("data-original")) : (item ? item.original : row.getAttribute("data-original"));
+          highlightInPreview(searchText);
+        });
+      });
+      replacementsGrouped.querySelectorAll(".replacement-row").forEach(function (row) {
+        row.addEventListener("click", function (e) {
+          if (e.target.type === "checkbox" || e.target.classList.contains("placeholder-input")) return;
+          var idx = parseInt(row.getAttribute("data-index"), 10);
+          var item = !isNaN(idx) && replacementItems[idx] ? replacementItems[idx] : null;
+          var searchText = previewIsTemplate ? (item ? item.placeholder : row.getAttribute("data-original")) : (item ? item.original : row.getAttribute("data-original"));
+          highlightInPreview(searchText);
+        });
+      });
+    }
+
+    function collectReplacementsFromUI() {
+      var list = [];
+      replacementItems.forEach(function (item, idx) {
+        var row = replacementsGrouped.querySelector(".replacement-row[data-index=\"" + idx + "\"]");
+        if (row) {
+          var input = row.querySelector(".placeholder-input");
+          var cb = row.querySelector(".row-enabled");
+          if (input) item.placeholder = labelToPlaceholder(input.value.trim()) || item.placeholder;
+          if (cb) item.enabled = cb.checked;
+        }
+        var ph = item.placeholder;
+        if (item.edited) {
+          ph = placeholderToLabel(item.placeholder);
+        }
+        list.push({ original: item.original, placeholder: ph, enabled: item.enabled, edited: !!item.edited });
+      });
+      return list;
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[\\^$.*+?()|[\]{}\[]/g, "\\$&");
+    }
+
+    function highlightAllInPreview() {
+      if (!previewText || !replacementItems.length) {
+        previewTextWrap.innerHTML = escapeHtml(previewText || "");
+        return;
+      }
+      var terms = [];
+      replacementItems.forEach(function (item) {
+        if (item.enabled === false) return;
+        var t = previewIsTemplate ? item.placeholder : item.original;
+        if (t && t.trim()) terms.push(t.trim());
+      });
+      // Deduplicate and sort longest first so longer matches take priority
+      var seen = {};
+      var unique = [];
+      terms.forEach(function (t) {
+        var key = t.toLowerCase();
+        if (!seen[key]) { seen[key] = true; unique.push(t); }
+      });
+      unique.sort(function (a, b) { return b.length - a.length; });
+      if (!unique.length) {
+        previewTextWrap.innerHTML = escapeHtml(previewText);
+        return;
+      }
+      var pattern = unique.map(escapeRegex).join("|");
+      var flags = previewIsTemplate ? "g" : "gi";
+      var regex = new RegExp("(" + pattern + ")", flags);
+      var parts = previewText.split(regex);
+      var html = "";
+      for (var i = 0; i < parts.length; i++) {
+        if (i % 2 === 1) {
+          html += "<mark>" + escapeHtml(parts[i]) + "</mark>";
+        } else {
+          html += escapeHtml(parts[i]);
+        }
+      }
+      previewTextWrap.innerHTML = html;
+      previewNav.classList.add("hidden");
+      if (prevMatchBtn) prevMatchBtn.disabled = true;
+      if (nextMatchBtn) nextMatchBtn.disabled = true;
+    }
+
+    function highlightInPreview(searchText) {
+      if (!previewText || !searchText) return;
+      highlightOriginal = searchText;
+      var escaped = escapeRegex(searchText);
+      var regex = new RegExp("(" + escaped + ")", previewIsTemplate ? "g" : "gi");
+      var parts = previewText.split(regex);
+      var count = (parts.length - 1) / 2;
+      if (count <= 0) {
+        highlightAllInPreview();
+        previewNav.classList.add("hidden");
+        if (prevMatchBtn) prevMatchBtn.disabled = true;
+        if (nextMatchBtn) nextMatchBtn.disabled = true;
+        return;
+      }
+      currentMatchIndex = 0;
+      matchCountEl.textContent = "Match 1 of " + count;
+      previewNav.classList.remove("hidden");
+      if (prevMatchBtn) prevMatchBtn.disabled = false;
+      if (nextMatchBtn) nextMatchBtn.disabled = false;
+      renderPreviewHighlights();
+      setTimeout(scrollToCurrentMark, 50);
+    }
+    function renderPreviewHighlights() {
+      if (!previewText || !highlightOriginal) {
+        previewTextWrap.innerHTML = escapeHtml(previewText || "");
+        return;
+      }
+      var escaped = escapeRegex(highlightOriginal);
+      var regex = new RegExp("(" + escaped + ")", previewIsTemplate ? "g" : "gi");
+      var parts = previewText.split(regex);
+      var idx = 0;
+      var html = "";
+      for (var i = 0; i < parts.length; i++) {
+        if (i % 2 === 1) {
+          var cn = idx === currentMatchIndex ? "mark current" : "mark";
+          html += "<mark class=\"" + cn + "\" data-match-index=\"" + idx + "\">" + escapeHtml(parts[i]) + "</mark>";
+          idx++;
+        } else {
+          html += escapeHtml(parts[i]);
+        }
+      }
+      previewTextWrap.innerHTML = html;
+    }
+    function scrollToCurrentMark() {
+      var m = previewTextWrap.querySelector("mark.current");
+      if (m) m.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    function moveHighlight(delta) {
+      if (!highlightOriginal || !previewText) return;
+      var marks = previewTextWrap.querySelectorAll("mark");
+      var total = marks.length;
+      if (total === 0) return;
+      currentMatchIndex = (currentMatchIndex + delta + total) % total;
+      // Update classes directly instead of rebuilding innerHTML
+      marks.forEach(function (m, i) {
+        if (i === currentMatchIndex) {
+          m.classList.add("current");
+        } else {
+          m.classList.remove("current");
+        }
+      });
+      var cur = marks[currentMatchIndex];
+      if (cur) cur.scrollIntoView({ block: "center", behavior: "smooth" });
+      matchCountEl.textContent = "Match " + (currentMatchIndex + 1) + " of " + total;
+    }
+
+    function saveJob(downloadFilename) {
+      try {
+        var payload = {
+          uploadedFilename: uploadedFilename,
+          replacements: replacementItems,
+          downloadFilename: downloadFilename || currentDownloadFilename || null,
+          preview_text: previewText || null,
+          preview_is_template: previewIsTemplate
+        };
+        localStorage.setItem(JOB_STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) { /* ignore */ }
+    }
+
+    function restoreJob() {
+      try {
+        var raw = localStorage.getItem(JOB_STORAGE_KEY);
+        if (!raw) return;
+        var job = JSON.parse(raw);
+        if (!job || !job.uploadedFilename || !Array.isArray(job.replacements)) return;
+        uploadedFilename = job.uploadedFilename;
+        replacementItems = job.replacements.map(function (r) {
+          return {
+            original: r.original || "",
+            placeholder: r.placeholder || "[Unknown]",
+            entity_type: r.entity_type || "generic",
+            category: r.category || "Other Detected Fields",
+            occurrences: r.occurrences != null ? r.occurrences : 1,
+            enabled: r.enabled !== false,
+            edited: !!r.edited
+          };
+        });
+        renderGroupedList("");
+        if (searchInput) searchInput.value = "";
+        resultCard.classList.remove("hidden");
+        currentDownloadFilename = job.downloadFilename || null;
+        if (currentDownloadFilename) {
+          downloadLink.href = "/download/" + encodeURIComponent(currentDownloadFilename);
+          downloadLink.download = currentDownloadFilename;
+          downloadLink.classList.remove("hidden");
+        } else {
+          downloadLink.classList.add("hidden");
+        }
+        previewText = (job.preview_text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        previewIsTemplate = !!job.preview_is_template;
+        if (previewText) {
+          previewTextWrap.classList.add("has-preview");
+          previewCard.classList.remove("hidden");
+          highlightAllInPreview();
+          highlightOriginal = null;
+        } else {
+          previewTextWrap.classList.remove("has-preview");
+          previewCard.classList.add("hidden");
+        }
+        setStatus("Job restored. Edit placeholders if needed, then Apply Changes.", "success");
+        if (processBtn) processBtn.disabled = false;
+      } catch (e) { /* invalid or missing */ }
+    }
+
+    function clearJob() {
+      try { localStorage.removeItem(JOB_STORAGE_KEY); } catch (e) {}
+      resultCard.classList.add("hidden");
+      previewCard.classList.add("hidden");
+      previewTextWrap.classList.remove("has-preview");
+      previewTextWrap.innerHTML = "";
+      previewNav.classList.add("hidden");
+      if (prevMatchBtn) prevMatchBtn.disabled = true;
+      if (nextMatchBtn) nextMatchBtn.disabled = true;
+      replacementsGrouped.innerHTML = "";
+      replacementItems = [];
+      previewText = "";
+      previewIsTemplate = false;
+      highlightOriginal = null;
+      currentDownloadFilename = null;
+      downloadLink.classList.add("hidden");
+      downloadLink.href = "#";
+      downloadLink.download = "";
+      clearStatus();
+    }
+
+    if (clearJobBtn) clearJobBtn.addEventListener("click", function () { clearJob(); });
+    if (searchInput) searchInput.addEventListener("input", function () { renderGroupedList(this.value); });
+    if (addPlaceholderBtn) {
+      addPlaceholderBtn.addEventListener("click", function () {
+        var orig = prompt("Detected value (exact text to replace):");
+        if (orig == null) return;
+        orig = orig.trim();
+        if (!orig) { setStatus("Enter the exact value to replace.", "error"); return; }
+        var label = prompt("Placeholder label (e.g. Client Name):");
+        if (label == null) return;
+        var ph = labelToPlaceholder(label || "New Field");
+        replacementItems.push({ original: orig, placeholder: ph, entity_type: "generic", category: "Other Detected Fields", occurrences: 1, enabled: true });
+        renderGroupedList(searchInput ? searchInput.value : "");
+        setStatus("Placeholder added. Click Apply Changes when ready.", "success");
+      });
+    }
+    if (prevMatchBtn) prevMatchBtn.addEventListener("click", function () { moveHighlight(-1); });
+    if (nextMatchBtn) nextMatchBtn.addEventListener("click", function () { moveHighlight(1); });
+
+    document.addEventListener("DOMContentLoaded", function () {
+      restoreJob();
+    });
+
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    });
+
+    window.addEventListener("pagehide", function () {
+      /* Opt out of bfcache so reopen does a fresh load and restoreJob() runs. */
+    });
+
+    fileInput.addEventListener("change", function () {
+      const file = this.files[0];
+      if (file) {
+        const ext = file.name.split(".").pop().toLowerCase();
+        if (ext !== "docx" && ext !== "pdf") {
+          setStatus("Please choose a .docx or .pdf file.", "error");
+          fileName.textContent = "No file chosen";
+          uploadBtn.disabled = true;
+          return;
+        }
+        fileName.textContent = file.name;
+        uploadBtn.disabled = false;
+        resultCard.classList.add("hidden");
+        clearStatus();
+      } else {
+        fileName.textContent = "No file chosen";
+        uploadBtn.disabled = true;
+        uploadedFilename = null;
+        processBtn.disabled = true;
+      }
+    });
+
+    uploadBtn.addEventListener("click", async function () {
+      const file = fileInput.files[0];
+      if (!file) return;
+      uploadBtn.disabled = true;
+      setStatus("Uploading…", "info");
+      const formData = new FormData();
+      formData.append("file", file);
+      try {
+        const r = await fetch("/upload", { method: "POST", body: formData });
+        const data = await r.json();
+        if (!data.ok) {
+          setStatus(data.error || "Upload failed", "error");
+          uploadBtn.disabled = false;
+          return;
+        }
+        uploadedFilename = data.filename;
+        setStatus("File uploaded. Click Process to generate the template.", "success");
+        processBtn.disabled = false;
+      } catch (e) {
+        setStatus("Network error. Please try again.", "error");
+        uploadBtn.disabled = false;
+      }
+    });
+
+    processBtn.addEventListener("click", async function () {
+      if (!uploadedFilename) return;
+      processBtn.disabled = true;
+      setStatus("Processing…", "info");
+      try {
+        const r = await fetch("/process", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: uploadedFilename,
+            ai_model: aiModelSelect ? aiModelSelect.value : "openai"
+          }),
+        });
+        let data;
+        try {
+          data = await r.json();
+        } catch (parseErr) {
+          if (!r.ok && (r.status === 502 || r.status === 504 || r.status === 408)) {
+            setStatus("Server timeout. Processing may take too long—try a smaller file or try again.", "error");
+          } else {
+            setStatus(r.ok ? "Invalid response." : "Server error " + r.status + ". Please try again.", "error");
+          }
+          processBtn.disabled = false;
+          return;
+        }
+        if (!data.ok) {
+          setStatus(data.error || "Processing failed", "error");
+          processBtn.disabled = false;
+          return;
+        }
+        setStatus("Template ready. Edit placeholders below if needed, then click Apply Changes.", "success");
+        downloadLink.classList.add("hidden");
+        replacementItems = (data.replacements || []).map(function (item) {
+          return {
+            original: item.original || "",
+            placeholder: item.placeholder || "[Unknown]",
+            entity_type: item.entity_type || "generic",
+            category: item.category || "Other Detected Fields",
+            occurrences: item.occurrences != null ? item.occurrences : 1,
+            enabled: item.enabled !== false,
+            edited: false
+          };
+        });
+        renderGroupedList("");
+        if (searchInput) searchInput.value = "";
+        resultCard.classList.remove("hidden");
+        previewIsTemplate = false;
+        previewText = (data.preview_text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        if (previewText) {
+          previewTextWrap.classList.add("has-preview");
+          previewCard.classList.remove("hidden");
+          highlightAllInPreview();
+          highlightOriginal = null;
+        } else {
+          previewTextWrap.classList.remove("has-preview");
+          previewCard.classList.add("hidden");
+        }
+        processBtn.disabled = false;
+        saveJob(null);
+      } catch (e) {
+        setStatus("Network error. Please try again.", "error");
+        processBtn.disabled = false;
+      }
+    });
+
+    applyBtn.addEventListener("click", async function () {
+      if (!uploadedFilename) return;
+      var replacements = collectReplacementsFromUI();
+      var enabledList = replacements.filter(function (r) { return r.enabled && r.original && r.placeholder; });
+      if (!enabledList.length) {
+        setStatus("No enabled replacements to apply. Enable at least one or add a placeholder.", "error");
+        return;
+      }
+      applyBtn.disabled = true;
+      setStatus("Applying…", "info");
+      try {
+        var r = await fetch("/apply-and-download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: uploadedFilename, replacements: enabledList }),
+        });
+        var data = await r.json();
+        if (!data.ok) {
+          setStatus(data.error || "Apply failed", "error");
+          applyBtn.disabled = false;
+          return;
+        }
+        setStatus("Done. Preview your template below, then download.", "success");
+        currentDownloadFilename = data.download_filename;
+        downloadLink.href = "/download/" + encodeURIComponent(data.download_filename);
+        downloadLink.download = data.download_filename;
+        downloadLink.classList.remove("hidden");
+        previewIsTemplate = true;
+        previewText = (data.preview_text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        previewTextWrap.classList.add("has-preview");
+        previewCard.classList.remove("hidden");
+        highlightAllInPreview();
+        highlightOriginal = null;
+        applyBtn.disabled = false;
+        saveJob(data.download_filename);
+      } catch (e) {
+        setStatus("Network error. Please try again.", "error");
+        applyBtn.disabled = false;
+      }
+    });
+
+    function escapeHtml(s) {
+      const div = document.createElement("div");
+      div.textContent = s;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

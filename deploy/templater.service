@@ -1,0 +1,15 @@
+[Unit]
+Description=Auto Templater (templater.infinet.services)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/infinet.services/templater
+Environment="PATH=/var/www/infinet.services/templater/venv/bin"
+ExecStart=/var/www/infinet.services/templater/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 wsgi:application
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
